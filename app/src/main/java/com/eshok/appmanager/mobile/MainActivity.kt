@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -122,7 +125,7 @@ private fun AppRoot(store: SecureStore) {
  Scaffold(
   topBar={ Column(Modifier.background(Color.White)) {
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
-    Surface(color=Purple,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(40.dp)) { Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.Hub,null,tint=Color.White) } }
+    Image(painter=painterResource(R.drawable.eshok_tech_logo),contentDescription="eShok Tech",modifier=Modifier.width(92.dp).height(46.dp),contentScale=ContentScale.Fit)
     Spacer(Modifier.width(11.dp))
     Column(Modifier.weight(1f)) { Text("eShok App Manager",fontWeight=FontWeight.Bold,fontSize=17.sp);Text("Control remoto · $user",color=Muted,fontSize=11.sp) }
     Surface(color=if(connected) Color(0xFFE9F6EF) else Color(0xFFFFF1E5),shape=RoundedCornerShape(30.dp)) { Text(if(connected) "EN LÍNEA" else "SIN CONEXIÓN",Modifier.padding(horizontal=8.dp,vertical=5.dp),fontSize=9.sp,fontWeight=FontWeight.Bold,color=if(connected) Color(0xFF176B43) else Color(0xFF9A5A12)) }
@@ -172,8 +175,8 @@ private fun LoginView(url0:String,user0:String,busy:Boolean,error:String,onUrl:(
  var url by remember { mutableStateOf(url0) };var user by remember { mutableStateOf(user0.ifBlank{"admin"}) };var pin by remember { mutableStateOf("") }
  Box(Modifier.fillMaxSize().background(Soft),contentAlignment=Alignment.Center) {
   Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-   Surface(color=Purple,shape=RoundedCornerShape(22.dp),modifier=Modifier.size(68.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Hub,null,tint=Color.White,modifier=Modifier.size(34.dp))}}
-   Spacer(Modifier.height(16.dp));Text("eShok App Manager",fontSize=24.sp,fontWeight=FontWeight.Bold)
+   Image(painter=painterResource(R.drawable.eshok_tech_logo),contentDescription="eShok Tech",modifier=Modifier.width(238.dp).height(120.dp),contentScale=ContentScale.Fit)
+   Spacer(Modifier.height(7.dp));Text("APP MANAGER",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Purple,letterSpacing=2.sp)
    Text("Administración segura desde cualquier lugar",fontSize=12.sp,color=Muted)
    Spacer(Modifier.height(22.dp))
    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
