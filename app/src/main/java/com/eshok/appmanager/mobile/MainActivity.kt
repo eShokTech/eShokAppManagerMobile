@@ -454,6 +454,9 @@ private fun SettingsView(url:String,server:JSONObject?,logout:()->Unit,onChange:
   item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(15.dp)){
    Text("Servidor remoto",fontWeight=FontWeight.Bold);InfoLine("URL HTTPS",url)
    InfoLine("Servicio",server?.optString("service","—")?:"—");InfoLine("Estado",server?.optString("status","—")?:"—")
+   val gateway=server?.optJSONObject("remote_gateway")
+   InfoLine("Gateway HTTPS",gateway?.optString("status","—")?:"—")
+   InfoLine("URL pública",gateway?.optString("url","—")?:"—")
    InfoLine("Versión",server?.optString("version","—")?:"—")
   }}}
   item{OutlinedButton(onClick={change=true},Modifier.fillMaxWidth()){Text("Cambiar PIN administrativo")}}
