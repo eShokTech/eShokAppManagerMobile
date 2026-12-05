@@ -88,8 +88,11 @@ private fun AppRoot(store: SecureStore) {
     if(result is JSONObject && (result.has("license_key") || result.has("license_serial"))) {
      notice="$message Clave: ${result.optString("license_key",result.optString("license_serial"))}"
     } else notice=message
-    val current=selected
-    if(current!=null) selected=RemoteApi.call(url,"licenses/${current.optString("license_id",current.optString("id"))}",token=token) as? JSONObject
+    if(message.startsWith("Licencia bloqueada eliminada")) selected=null
+    else {
+     val current=selected
+     if(current!=null) selected=RemoteApi.call(url,"licenses/${current.optString("license_id",current.optString("id"))}",token=token) as? JSONObject
+    }
     refreshData()
    } catch(e:Exception) { error=e.message ?: "La operación falló." }
    finally { busy=false }
