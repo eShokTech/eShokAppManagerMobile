@@ -16,7 +16,7 @@ android {
  buildFeatures { compose = true }
 }
 dependencies {
- val bom = platform("androidx.compose:compose-bom:2026.07.00")
+ val bom = platform("androidx.compose:compose-bom:2026.06.00")
  implementation(bom)
  androidTestImplementation(bom)
  implementation("androidx.activity:activity-compose:1.13.0")
