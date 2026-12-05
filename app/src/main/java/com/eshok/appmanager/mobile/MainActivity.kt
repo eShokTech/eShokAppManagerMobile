@@ -338,12 +338,12 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
      Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
       Column(Modifier.weight(1f)){Text(d.optString("device_label","Dispositivo"),fontSize=12.sp);Text(d.optString("installation_id"),fontSize=9.sp,color=Muted)}
       if(d.optString("revoked_at").isBlank()) {
-       if(d.optString("is_primary_device")=="true") TextButton(onClick={dialog="primary:${d.optString("id")}";value="";paymentRef="";adminPin="";paid=false}){Text("Liberar principal",color=Purple)}
+       if(d.optInt("is_primary_device")==1) TextButton(onClick={dialog="primary:${d.optString("id")}";value="";paymentRef="";adminPin="";paid=false}){Text("Liberar principal",color=Purple)}
        TextButton(onClick={dialog="device:${d.optString("id")}";value=""}){Text("Revocar",color=Color(0xFFB3261E))}
       }
      }
     }
-    if(branch.optString("is_primary")!="true"&&branch.optString("status")=="active") TextButton(onClick={dialog="branch:${branch.optString("id")}";value=""}){Text("Revocar sucursal",color=Color(0xFFB3261E))}
+    if(branch.optString("role")!="primary"&&branch.optString("status")=="active") TextButton(onClick={dialog="branch:${branch.optString("id")}";value=""}){Text("Revocar sucursal",color=Color(0xFFB3261E))}
    }}
   }
   item { OutlinedButton(onClick={onRefresh(id)},Modifier.fillMaxWidth()){Icon(Icons.Default.Refresh,null);Text("Actualizar detalle")} }
