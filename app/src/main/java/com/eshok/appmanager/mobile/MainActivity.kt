@@ -52,6 +52,7 @@ private fun AppRoot(store: SecureStore) {
  var registrations by remember { mutableStateOf(JSONArray()) }
  var selected by remember { mutableStateOf<JSONObject?>(null) }
  var busy by remember { mutableStateOf(false) }
+ var connected by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf("") }
  var notice by remember { mutableStateOf("") }
  var reload by remember { mutableIntStateOf(0) }
@@ -71,7 +72,8 @@ private fun AppRoot(store: SecureStore) {
     "Auditoría" -> events=RemoteApi.call(url,"admin/events?limit=300",token=t) as JSONArray
     "Ajustes" -> dashboard=RemoteApi.call(url,"server/status",token=t) as JSONObject
    }
-  } catch(e:Exception) { error=e.message ?: "No se pudo conectar con App Manager." }
+   connected=true
+  } catch(e:Exception) { connected=false; error=e.message ?: "No se pudo conectar con App Manager." }
   finally { busy=false }
  }
  fun act(message:String, operation:suspend ()->Any?) {
@@ -112,6 +114,7 @@ private fun AppRoot(store: SecureStore) {
     Surface(color=Purple,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(40.dp)) { Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.Hub,null,tint=Color.White) } }
     Spacer(Modifier.width(11.dp))
     Column(Modifier.weight(1f)) { Text("eShok App Manager",fontWeight=FontWeight.Bold,fontSize=17.sp);Text("Control remoto · $user",color=Muted,fontSize=11.sp) }
+    Surface(color=if(connected) Color(0xFFE9F6EF) else Color(0xFFFFF1E5),shape=RoundedCornerShape(30.dp)) { Text(if(connected) "EN LÍNEA" else "SIN CONEXIÓN",Modifier.padding(horizontal=8.dp,vertical=5.dp),fontSize=9.sp,fontWeight=FontWeight.Bold,color=if(connected) Color(0xFF176B43) else Color(0xFF9A5A12)) }
     IconButton(onClick={reload++}) { Icon(Icons.Default.Refresh,"Actualizar",tint=Purple) }
    }
    HorizontalDivider(color=Color(0xFFEFEAF4))
