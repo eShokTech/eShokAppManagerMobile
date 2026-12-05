@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -505,7 +506,7 @@ private fun InfoLine(label:String,value:String) {
 @Composable
 private fun NoticeBar(text:String,bad:Boolean,close:()->Unit) {
  Row(Modifier.fillMaxWidth().background(if(bad)Color(0xFFFFEBEE) else Color(0xFFE9F6EF)).padding(9.dp),verticalAlignment=Alignment.CenterVertically){
-  Text(text,Modifier.weight(1f),fontSize=11.sp,color=if(bad)Color(0xFFB3261E) else Color(0xFF176B43))
+  SelectionContainer { Text(text,Modifier.weight(1f),fontSize=11.sp,color=if(bad)Color(0xFFB3261E) else Color(0xFF176B43)) }
   IconButton(onClick=close,modifier=Modifier.size(26.dp)){Icon(Icons.Default.Close,null,modifier=Modifier.size(15.dp))}
  }
 }
