@@ -342,22 +342,48 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
   item { OutlinedButton(onClick={onRefresh(id)},Modifier.fillMaxWidth()){Icon(Icons.Default.Refresh,null);Text("Actualizar detalle")} }
  }
  if(dialog.isNotBlank()) {
-  val title=when{dialog=="renew"->"Renovar licencia";dialog=="release"->"Liberar licencia";dialog=="reveal"->"Consultar clave";dialog=="reissue"->"Nueva clave comercial";dialog=="revoke"->"Revocar licencia";dialog.startsWith("branch:")->"Revocar sucursal";else->"Revocar dispositivo"}
+  val title=when {
+   dialog=="renew"->"Renovar licencia";dialog=="release"->"Liberar licencia"
+   dialog=="reveal"->"Consultar clave";dialog=="reissue"->"Nueva clave comercial"
+   dialog=="revoke"->"Revocar licencia";dialog=="delete"->"Eliminar licencia bloqueada"
+   dialog.startsWith("primary:")->"Liberar dispositivo principal"
+   dialog.startsWith("branch:")->"Revocar sucursal";else->"Revocar dispositivo"
+  }
   val hint=when(dialog){"renew"->"Fecha ISO 8601: 2027-12-31T23:59:59Z";"reveal"->"PIN administrativo";else->"Motivo de la operación"}
   AlertDialog(onDismissRequest={dialog=""},title={Text(title)},text={
-   if(dialog=="reissue") Text("La clave anterior dejará de autorizar nuevas activaciones.")
-   else OutlinedTextField(value,{value=it},label={Text(hint)},singleLine=dialog=="reveal",
-    visualTransformation=if(dialog=="reveal") PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
-  },confirmButton={TextButton(onClick={
+   when {
+    dialog=="reissue" -> Text("La clave anterior dejará de autorizar nuevas activaciones.")
+    dialog.startsWith("primary:") -> Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
+     OutlinedTextField(value,{value=it},label={Text("Motivo de liberación")})
+     OutlinedTextField(paymentRef,{paymentRef=it},label={Text("Referencia del pago")})
+     OutlinedTextField(adminPin,{adminPin=it.filter(Char::isDigit).take(6)},label={Text("PIN administrativo")},
+      visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
+     Row(verticalAlignment=Alignment.CenterVertically){Checkbox(paid,{paid=it});Text("Confirmo que el pago fue recibido",fontSize=11.sp)}
+    }
+    else -> OutlinedTextField(value,{value=it},label={Text(hint)},singleLine=dialog=="reveal",
+     visualTransformation=if(dialog=="reveal") PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
+   }
+  },confirmButton={TextButton(enabled=when {
+   dialog=="reveal" -> value.length==6
+   dialog=="renew" -> value.isNotBlank()
+   dialog=="delete" -> value.length>=5
+   dialog.startsWith("primary:") -> paid && value.length>=5 && paymentRef.length>=3 && adminPin.length==6
+   else -> true
+  },onClick={
    val a=dialog;val v=value;dialog=""
-   when(a){
+   when(a) {
     "renew"->onAction("Licencia renovada.","licenses/$id/renew","POST",JSONObject().put("expires_at",v))
     "release"->onAction("Licencia liberada.","licenses/$id/release","POST",JSONObject().put("reason",v))
     "reveal"->onAction("Consulta registrada en auditoría.","licenses/$id/reveal-key","POST",JSONObject().put("pin",v))
     "reissue"->onAction("Nueva clave generada.","licenses/$id/reissue-key","POST",JSONObject())
     "revoke"->onAction("Licencia revocada.","licenses/$id/revoke","POST",JSONObject().put("reason",v))
-    else->if(a.startsWith("branch:")) onAction("Sucursal revocada.","licenses/$id/branches/${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
-     else onAction("Dispositivo revocado.","licenses/$id/devices/${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
+    "delete"->onAction("Licencia bloqueada eliminada con auditoría.","licenses/$id","DELETE",JSONObject().put("confirm",true).put("reason",v))
+    else->when {
+     a.startsWith("primary:")->onAction("Dispositivo principal liberado.","licenses/$id/devices/\${a.substringAfter(":")}/release-primary","POST",
+      JSONObject().put("payment_confirmed",true).put("payment_reference",paymentRef).put("reason",v).put("pin",adminPin))
+     a.startsWith("branch:")->onAction("Sucursal revocada.","licenses/$id/branches/\${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
+     else->onAction("Dispositivo revocado.","licenses/$id/devices/\${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
+    }
    }
   }){Text("Confirmar")}},dismissButton={TextButton(onClick={dialog=""}){Text("Cancelar")}})
  }
