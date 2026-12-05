@@ -9,6 +9,5 @@
   <item name="android:windowSplashScreenBackground">#FBFAFC</item>
   <item name="android:windowSplashScreenAnimatedIcon">@drawable/eshok_tech_logo</item>
   <item name="android:windowSplashScreenAnimationDuration">700</item>
-  <item name="android:postSplashScreenTheme">@style/AppTheme</item>
  </style>
 </resources>
