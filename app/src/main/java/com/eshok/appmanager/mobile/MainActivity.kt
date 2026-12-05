@@ -379,10 +379,10 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
     "revoke"->onAction("Licencia revocada.","licenses/$id/revoke","POST",JSONObject().put("reason",v))
     "delete"->onAction("Licencia bloqueada eliminada con auditoría.","licenses/$id","DELETE",JSONObject().put("confirm",true).put("reason",v))
     else->when {
-     a.startsWith("primary:")->onAction("Dispositivo principal liberado.","licenses/$id/devices/\${a.substringAfter(":")}/release-primary","POST",
+     a.startsWith("primary:")->onAction("Dispositivo principal liberado.","licenses/$id/devices/${a.substringAfter(":")}/release-primary","POST",
       JSONObject().put("payment_confirmed",true).put("payment_reference",paymentRef).put("reason",v).put("pin",adminPin))
-     a.startsWith("branch:")->onAction("Sucursal revocada.","licenses/$id/branches/\${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
-     else->onAction("Dispositivo revocado.","licenses/$id/devices/\${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
+     a.startsWith("branch:")->onAction("Sucursal revocada.","licenses/$id/branches/${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
+     else->onAction("Dispositivo revocado.","licenses/$id/devices/${a.substringAfter(":")}/revoke","POST",JSONObject().put("reason",v))
     }
    }
   }){Text("Confirmar")}},dismissButton={TextButton(onClick={dialog=""}){Text("Cancelar")}})
