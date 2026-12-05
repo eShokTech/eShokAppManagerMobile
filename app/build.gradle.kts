@@ -4,7 +4,7 @@ plugins {
 }
 android {
  namespace = "com.eshok.appmanager.mobile"
- compileSdk = 37
+ compileSdk = 36
  defaultConfig {
   applicationId = "com.eshok.appmanager.mobile"
   minSdk = 26
@@ -15,7 +15,7 @@ android {
  buildFeatures { compose = true }
 }
 dependencies {
- val bom = platform("androidx.compose:compose-bom:2026.09.00")
+ val bom = platform("androidx.compose:compose-bom:2026.07.00")
  implementation(bom)
  androidTestImplementation(bom)
  implementation("androidx.activity:activity-compose:1.13.0")
