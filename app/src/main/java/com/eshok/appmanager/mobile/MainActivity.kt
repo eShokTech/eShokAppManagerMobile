@@ -94,7 +94,10 @@ private fun AppRoot(store: SecureStore) {
      if(current!=null) selected=RemoteApi.call(url,"licenses/${current.optString("license_id",current.optString("id"))}",token=token) as? JSONObject
     }
     refreshData()
-   } catch(e:Exception) { error=e.message ?: "La operación falló." }
+   } catch(e:Exception) {
+    if(e is RemoteApiException && e.status==401) { store.clearSession(); token=null; selected=null; error="La sesión expiró. Inicia sesión nuevamente." }
+    else error=e.message ?: "La operación falló."
+   }
    finally { busy=false }
   }
  }
