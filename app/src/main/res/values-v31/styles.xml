@@ -1,0 +1,14 @@
+<resources>
+ <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:fontFamily">sans</item>
+  <item name="android:colorAccent">#6C4AB6</item>
+  <item name="android:windowLightStatusBar">true</item>
+  <item name="android:statusBarColor">#FBFAFC</item>
+  <item name="android:navigationBarColor">#FBFAFC</item>
+  <item name="android:windowBackground">@drawable/splash_background</item>
+  <item name="android:windowSplashScreenBackground">#FBFAFC</item>
+  <item name="android:windowSplashScreenAnimatedIcon">@drawable/eshok_tech_logo</item>
+  <item name="android:windowSplashScreenAnimationDuration">700</item>
+  <item name="android:postSplashScreenTheme">@style/AppTheme</item>
+ </style>
+</resources>
