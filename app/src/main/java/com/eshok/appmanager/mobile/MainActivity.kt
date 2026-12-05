@@ -73,7 +73,11 @@ private fun AppRoot(store: SecureStore) {
     "Ajustes" -> dashboard=RemoteApi.call(url,"server/status",token=t) as JSONObject
    }
    connected=true
-  } catch(e:Exception) { connected=false; error=e.message ?: "No se pudo conectar con App Manager." }
+  } catch(e:Exception) {
+   connected=false
+   if(e is RemoteApiException && e.status==401) { store.clearSession(); token=null; selected=null; error="La sesión expiró. Inicia sesión nuevamente." }
+   else error=e.message ?: "No se pudo conectar con App Manager."
+  }
   finally { busy=false }
  }
  fun act(message:String, operation:suspend ()->Any?) {
