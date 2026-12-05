@@ -327,7 +327,10 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
    InfoLine("Sucursales activas",item.optString("active_branches","0"));InfoLine("Dispositivos activos",item.optString("active_devices","0"))
   } } }
   item { Text("Acciones administrativas",fontWeight=FontWeight.Bold,fontSize=16.sp)
-   Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){OutlinedButton(onClick={dialog="renew";value=""},Modifier.weight(1f)){Text("Renovar")};OutlinedButton(onClick={dialog="release";value=""},Modifier.weight(1f)){Text("Liberar")}}
+   Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+    OutlinedButton(onClick={dialog="renew";value=""},Modifier.weight(1f)){Text("Renovar")}
+    if(!item.optString("product_code").equals("eshokfix",true)) OutlinedButton(onClick={dialog="release";value=""},Modifier.weight(1f)){Text("Liberar")}
+   }
    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){OutlinedButton(onClick={dialog="reveal";value=""},Modifier.weight(1f)){Text("Consultar clave")};OutlinedButton(onClick={dialog="reissue"},Modifier.weight(1f)){Text("Nueva clave")}}
    Button(onClick={dialog="revoke";value=""},Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("Bloquear / revocar")}
    if(item.optString("status")=="revoked") OutlinedButton(onClick={dialog="delete";value=""},Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(0xFFB3261E))){Text("Eliminar licencia bloqueada")}
@@ -345,7 +348,7 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
       Column(Modifier.weight(1f)){Text(d.optString("device_label","Dispositivo"),fontSize=12.sp);Text(d.optString("installation_id"),fontSize=9.sp,color=Muted)}
       if(d.optString("revoked_at").isBlank()) {
        if(d.optInt("is_primary_device")==1) TextButton(onClick={dialog="primary:${d.optString("id")}";value="";paymentRef="";adminPin="";paid=false}){Text("Liberar principal",color=Purple)}
-       TextButton(onClick={dialog="device:${d.optString("id")}";value=""}){Text("Revocar",color=Color(0xFFB3261E))}
+       else TextButton(onClick={dialog="device:${d.optString("id")}";value=""}){Text("Revocar",color=Color(0xFFB3261E))}
       }
      }
     }
