@@ -300,7 +300,7 @@ private fun Pill(status:String) {
 
 @Composable
 private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Unit,onAction:(String,String,String,JSONObject?)->Unit) {
- var dialog by remember { mutableStateOf("") };var value by remember { mutableStateOf("") };var resultKey by remember { mutableStateOf("") }
+ var dialog by remember { mutableStateOf("") };var value by remember { mutableStateOf("") };var paymentRef by remember { mutableStateOf("") };var adminPin by remember { mutableStateOf("") };var paid by remember { mutableStateOf(false) };var resultKey by remember { mutableStateOf("") }
  val id=item.optString("license_id",item.optString("id"));val branches=item.optJSONArray("enterprise_branches")?:JSONArray()
  LazyColumn(Modifier.fillMaxSize().padding(horizontal=17.dp),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
   item { TextButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null);Text("Volver")}
@@ -317,6 +317,7 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){OutlinedButton(onClick={dialog="renew";value=""},Modifier.weight(1f)){Text("Renovar")};OutlinedButton(onClick={dialog="release";value=""},Modifier.weight(1f)){Text("Liberar")}}
    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){OutlinedButton(onClick={dialog="reveal";value=""},Modifier.weight(1f)){Text("Consultar clave")};OutlinedButton(onClick={dialog="reissue"},Modifier.weight(1f)){Text("Nueva clave")}}
    Button(onClick={dialog="revoke";value=""},Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("Bloquear / revocar")}
+   if(item.optString("status")=="revoked") OutlinedButton(onClick={dialog="delete";value=""},Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(0xFFB3261E))){Text("Eliminar licencia bloqueada")}
   }
   if(resultKey.isNotBlank()) item { Card(colors=CardDefaults.cardColors(containerColor=Lilac.copy(alpha=.25f))){Column(Modifier.padding(13.dp)){Text("Clave comercial",fontWeight=FontWeight.Bold);Text(resultKey,color=Purple,fontWeight=FontWeight.Bold,fontSize=17.sp)}}}
   item { Text("Sucursales y dispositivos",fontWeight=FontWeight.Bold,fontSize=16.sp) }
@@ -329,7 +330,10 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
      val d=devices.optJSONObject(j)?:JSONObject()
      Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
       Column(Modifier.weight(1f)){Text(d.optString("device_label","Dispositivo"),fontSize=12.sp);Text(d.optString("installation_id"),fontSize=9.sp,color=Muted)}
-      if(d.optString("revoked_at").isBlank()) TextButton(onClick={dialog="device:${d.optString("id")}";value=""}){Text("Revocar",color=Color(0xFFB3261E))}
+      if(d.optString("revoked_at").isBlank()) {
+       if(d.optString("is_primary_device")=="true") TextButton(onClick={dialog="primary:${d.optString("id")}";value="";paymentRef="";adminPin="";paid=false}){Text("Liberar principal",color=Purple)}
+       TextButton(onClick={dialog="device:${d.optString("id")}";value=""}){Text("Revocar",color=Color(0xFFB3261E))}
+      }
      }
     }
     if(branch.optString("is_primary")!="true"&&branch.optString("status")=="active") TextButton(onClick={dialog="branch:${branch.optString("id")}";value=""}){Text("Revocar sucursal",color=Color(0xFFB3261E))}
