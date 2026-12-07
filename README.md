@@ -1,6 +1,6 @@
 # eShok App Manager Mobile
 
-Aplicación Android nativa para administrar remotamente eShok App Manager.
+Aplicación Android nativa y ligera para emitir y consultar licencias desde el servidor central eShok App Manager. Versión 0.1.3.
 
 ## Arquitectura
 - Kotlin + Jetpack Compose.
@@ -15,8 +15,15 @@ En el inicio introduce la URL HTTPS pública `*.ts.net`, el usuario administrado
 
 Actualiza el servidor eShok App Manager a una versión que incluya `/api/v1/mobile/admin/{path}`. El gateway solo publica las rutas administrativas expresamente permitidas y reenvía las solicitudes a loopback.
 
-## Módulos
-Resumen, catálogo de productos, emisión y consulta de licencias, empresas eShokFix, sucursales y dispositivos, liberación/revocación, renovación, rotación y consulta de claves, solicitudes de registro, auditoría, estado del servidor y cambio de PIN.
+## Módulos móviles
+La aplicación móvil es una consola ligera para operar el servidor de licencias desde cualquier lugar:
+- **Resumen:** estado general y actividad reciente.
+- **Licencias:** buscar, consultar, emitir mediante perfiles activos publicados por la PC, renovar, revelar o rotar una clave y bloquear/revocar.
+- **Ajustes:** comprobar el servidor HTTPS y cambiar el PIN.
+
+La edición del catálogo de productos, la creación y modificación de perfiles, las políticas comerciales, la auditoría completa y la configuración avanzada permanecen en App Manager de escritorio. La app móvil no crea perfiles alternativos ni inventa límites: envía el identificador del perfil seleccionado y el servidor aplica su configuración firmada.
+
+La PC sigue siendo la autoridad única de licencias, sucursales, dispositivos y auditoría. El móvil es un cliente remoto ligero, no una segunda consola administrativa.
 
 ## Compilar
 Requiere JDK 17 o 21 y Android SDK Platform 36.

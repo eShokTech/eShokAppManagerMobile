@@ -52,6 +52,7 @@ private fun AppRoot(store: SecureStore) {
  var dashboard by remember { mutableStateOf<JSONObject?>(null) }
  var licenses by remember { mutableStateOf(JSONArray()) }
  var products by remember { mutableStateOf(JSONArray()) }
+ var profiles by remember { mutableStateOf(JSONArray()) }
  var events by remember { mutableStateOf(JSONArray()) }
  var registrations by remember { mutableStateOf(JSONArray()) }
  var selected by remember { mutableStateOf<JSONObject?>(null) }
@@ -68,12 +69,11 @@ private fun AppRoot(store: SecureStore) {
   try {
    when(tab) {
     "Resumen" -> dashboard=RemoteApi.call(url,"admin/dashboard",token=t) as JSONObject
-    "Licencias","Empresas" -> {
+    "Licencias" -> {
      licenses=RemoteApi.call(url,"licenses?limit=500",token=t) as JSONArray
-     if(tab=="Licencias") products=RemoteApi.call(url,"products",token=t) as JSONArray
-     if(tab=="Empresas") registrations=RemoteApi.call(url,"device-registrations",token=t) as? JSONArray ?: JSONArray()
+     products=RemoteApi.call(url,"products",token=t) as JSONArray
+     profiles=RemoteApi.call(url,"license-profiles?product_code=eshokfix&include_disabled=false",token=t) as? JSONArray ?: JSONArray()
     }
-    "Auditoría" -> events=RemoteApi.call(url,"admin/events?limit=300",token=t) as JSONArray
     "Ajustes" -> dashboard=RemoteApi.call(url,"server/status",token=t) as JSONObject
    }
    connected=true
@@ -134,8 +134,8 @@ private fun AppRoot(store: SecureStore) {
    HorizontalDivider(color=Color(0xFFEFEAF4))
   } },
   bottomBar={ NavigationBar(containerColor=Color.White) {
-   listOf("Resumen","Licencias","Empresas","Auditoría","Ajustes").forEach { name ->
-    val icon=when(name) { "Resumen"->Icons.Default.Dashboard;"Licencias"->Icons.Default.Key;"Empresas"->Icons.Default.Business;"Auditoría"->Icons.Default.History;else->Icons.Default.Settings }
+   listOf("Resumen","Licencias","Ajustes").forEach { name ->
+    val icon=when(name) { "Resumen"->Icons.Default.Dashboard;"Licencias"->Icons.Default.Key;else->Icons.Default.Settings }
     NavigationBarItem(selected=tab==name,onClick={tab=name;selected=null;error="";notice=""},icon={Icon(icon,null)},label={Text(name,fontSize=9.sp)})
    }
   } },containerColor=Soft
@@ -149,15 +149,10 @@ private fun AppRoot(store: SecureStore) {
      act("Detalle actualizado.") { RemoteApi.call(url,"licenses/$id",token=token) }
     },{msg,path,method,body->act(msg){RemoteApi.call(url,path,method,token,body)}})
     tab=="Resumen" -> DashboardView(dashboard){tab="Licencias"}
-    tab=="Licencias" -> LicensesView(licenses,products,{item->
+    tab=="Licencias" -> LicensesView(licenses,products,profiles,{item->
      scope.launch { try {busy=true;selected=RemoteApi.call(url,"licenses/${item.optString("license_id",item.optString("id"))}",token=token) as JSONObject}
       catch(e:Exception){error=e.message ?: "No se pudo abrir la licencia."} finally{busy=false} }
-    },{payload->act("Licencia emitida."){RemoteApi.call(url,"licenses","POST",token,payload)}},{payload->act("Producto creado."){RemoteApi.call(url,"products","POST",token,payload)}})
-    tab=="Empresas" -> CompaniesView(licenses,registrations,{item->
-     scope.launch { try {busy=true;selected=RemoteApi.call(url,"licenses/${item.optString("license_id",item.optString("id"))}",token=token) as JSONObject}
-      catch(e:Exception){error=e.message ?: "No se pudo abrir la empresa."} finally{busy=false} }
-    },{id->act("Solicitud rechazada."){RemoteApi.call(url,"device-registrations/$id/reject","POST",token,JSONObject().put("reason","Rechazado desde App Manager Mobile"))}})
-    tab=="Auditoría" -> AuditView(events)
+    },{payload->act("Licencia emitida."){RemoteApi.call(url,"licenses","POST",token,payload)}})
     else -> SettingsView(url,dashboard,{scope.launch {
      runCatching {RemoteApi.call(url,"auth/session","DELETE",token)}
      store.clearSession();token=null;selected=null
@@ -232,53 +227,27 @@ private fun Metric(label:String,value:Int,icon:androidx.compose.ui.graphics.vect
 }
 
 @Composable
-private fun LicensesView(rows:JSONArray, products:JSONArray, onSelect:(JSONObject)->Unit,
- onCreate:(JSONObject)->Unit, onCreateProduct:(JSONObject)->Unit) {
+private fun LicensesView(rows:JSONArray, products:JSONArray, profiles:JSONArray,
+ onSelect:(JSONObject)->Unit, onCreate:(JSONObject)->Unit) {
  var search by remember { mutableStateOf("") };var create by remember { mutableStateOf(false) }
- var createProduct by remember { mutableStateOf(false) };var section by remember { mutableStateOf("Licencias") }
  val all=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
  val filtered=all.filter{it.optString("subject").contains(search,true)||it.optString("product_code").contains(search,true)||it.optString("license_id",it.optString("id")).contains(search,true)}
  Column(Modifier.fillMaxSize()) {
   Column(Modifier.padding(horizontal=17.dp,vertical=12.dp)) {
    Text("Administración",fontSize=23.sp,fontWeight=FontWeight.Bold)
-   Text("Licencias y catálogo de productos",color=Muted,fontSize=11.sp)
+   Text("Emite y administra licencias del servidor",color=Muted,fontSize=11.sp)
    Spacer(Modifier.height(10.dp))
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-    FilterChip(selected=section=="Licencias",onClick={section="Licencias"},label={Text("Licencias (${rows.length()})")})
-    FilterChip(selected=section=="Productos",onClick={section="Productos"},label={Text("Productos (${products.length()})")})
-   }
   }
-  if(section=="Licencias") {
-   Row(Modifier.fillMaxWidth().padding(horizontal=17.dp),verticalAlignment=Alignment.CenterVertically) {
-    OutlinedTextField(search,{search=it},Modifier.weight(1f),placeholder={Text("Buscar cliente, producto o ID")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true)
-    Spacer(Modifier.width(8.dp));Button(onClick={create=true}){Icon(Icons.Default.Add,null);Text("Emitir")}
-   }
-   LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-    items(filtered){LicenseRow(it){onSelect(it)}}
-    if(filtered.isEmpty())item{Empty("No hay licencias coincidentes.")}
-   }
-  } else {
-   Row(Modifier.fillMaxWidth().padding(horizontal=17.dp),verticalAlignment=Alignment.CenterVertically) {
-    Text("Catálogo central",Modifier.weight(1f),color=Muted,fontSize=12.sp)
-    Button(onClick={createProduct=true}){Icon(Icons.Default.Add,null);Text("Producto")}
-   }
-   LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-    items((0 until products.length()).mapNotNull{products.optJSONObject(it)}) { p ->
-     Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp)) {
-      Column(Modifier.padding(14.dp)) {
-       Text(p.optString("name",p.optString("code")),fontWeight=FontWeight.Bold)
-       Text(p.optString("code"),color=Purple,fontSize=11.sp)
-       InfoLine("Gracia offline","${p.optInt("offline_grace_days")} días")
-       InfoLine("Estado",p.optString("status","—"))
-      }
-     }
-    }
-    if(products.length()==0)item{Empty("No hay productos registrados.")}
-   }
+  Row(Modifier.fillMaxWidth().padding(horizontal=17.dp),verticalAlignment=Alignment.CenterVertically) {
+   OutlinedTextField(search,{search=it},Modifier.weight(1f),placeholder={Text("Buscar cliente, producto o ID")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true)
+   Spacer(Modifier.width(8.dp));Button(onClick={create=true}){Icon(Icons.Default.Add,null);Text("Emitir")}
   }
- }
- if(create) IssueDialog({create=false},onCreate)
- if(createProduct) ProductDialog({createProduct=false},onCreateProduct)
+  LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+   items(filtered){LicenseRow(it){onSelect(it)}}
+   if(filtered.isEmpty())item{Empty("No hay licencias coincidentes.")}
+  }
+
+ if(create) IssueDialog(products,profiles,{create=false},onCreate)
 }
 
 @Composable
@@ -302,7 +271,12 @@ private fun LicenseRow(item:JSONObject,onClick:()->Unit) {
   Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
    Surface(color=Lilac.copy(alpha=.32f),shape=RoundedCornerShape(11.dp),modifier=Modifier.size(40.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=Purple)}}
    Spacer(Modifier.width(10.dp))
-   Column(Modifier.weight(1f)){Text(item.optString("subject","Sin titular"),fontWeight=FontWeight.SemiBold);Text("${item.optString("product_code")} · $id",fontSize=10.sp,color=Muted);Text("Vence: ${item.optString("expires_at","—")}",fontSize=10.sp,color=Muted)}
+   Column(Modifier.weight(1f)){
+    Text(item.optString("subject","Sin titular"),fontWeight=FontWeight.SemiBold)
+    Text(item.optString("product_code")+" · "+id,fontSize=10.sp,color=Muted)
+    Text(item.optString("license_profile_name","Configuración manual"),fontSize=10.sp,color=Purple)
+    Text("Vence: "+item.optString("expires_at","—"),fontSize=10.sp,color=Muted)
+   }
    Pill(item.optString("status"));Icon(Icons.Default.ChevronRight,null,tint=Muted)
   }
  }
@@ -326,9 +300,22 @@ private fun LicenseDetail(item:JSONObject,onBack:()->Unit,onRefresh:(String)->Un
   }
   item { Card(colors=CardDefaults.cardColors(containerColor=Color.White)) { Column(Modifier.padding(15.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically){Text("Estado",Modifier.weight(1f),color=Muted);Pill(item.optString("status"))}
+   InfoLine("Perfil",item.optString("license_profile_name","Configuración manual"))
+   InfoLine("Modalidad",when(item.optString("license_mode")) {
+    "single_device" -> "Individual"
+    "multi_device" -> "Multidispositivo"
+    "multi_branch" -> "Multisucursal"
+    "custom" -> "Personalizada"
+    else -> "Estándar"
+   })
+   InfoLine("Dispositivos máximos",item.optString("max_devices_total",item.optString("max_activations","1")))
    InfoLine("Emitida",item.optString("issued_at","—"));InfoLine("Vencimiento",item.optString("expires_at","—"))
    InfoLine("Activaciones","${item.optInt("active_activations")} / ${item.optInt("max_activations")}")
    InfoLine("Sucursales activas",item.optString("active_branches","0"));InfoLine("Dispositivos activos",item.optString("active_devices","0"))
+   val features=item.optJSONArray("features")
+   val featureText=if(features==null||features.length()==0) "Sin capacidades adicionales"
+    else (0 until features.length()).map { features.optString(it) }.joinToString(", ")
+   InfoLine("Capacidades",featureText)
   } } }
   item { Text("Acciones administrativas",fontWeight=FontWeight.Bold,fontSize=16.sp)
    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -479,24 +466,119 @@ private fun SettingsView(url:String,server:JSONObject?,logout:()->Unit,onChange:
 }
 
 @Composable
-private fun IssueDialog(close:()->Unit,submit:(JSONObject)->Unit) {
- var product by remember { mutableStateOf("eshokfix") };var subject by remember { mutableStateOf("") };var note by remember { mutableStateOf("") }
- var branches by remember { mutableStateOf("1") };var devices by remember { mutableStateOf("1") };var activations by remember { mutableStateOf("1") };var paid by remember { mutableStateOf(false) }
+private fun IssueDialog(products:JSONArray, profiles:JSONArray, close:()->Unit, submit:(JSONObject)->Unit) {
+ val productOptions=(0 until products.length()).mapNotNull{products.optJSONObject(it)}
+ var product by remember(products) { mutableStateOf(
+  productOptions.firstOrNull { it.optString("code")=="eshokfix" }?.optString("code")
+   ?: productOptions.firstOrNull()?.optString("code") ?: "eshokfix"
+ ) }
+ val profileOptions=(0 until profiles.length()).mapNotNull{profiles.optJSONObject(it)}
+  .filter { it.optString("product_code").equals("eshokfix",true) &&
+   it.optString("status")=="active" && !it.optString("code").startsWith("legacy-") }
+ var profileId by remember(profiles) {
+  mutableStateOf(profileOptions.firstOrNull{it.optString("code")=="individual"}?.optString("id") ?: "")
+ }
+ var profileExpanded by remember { mutableStateOf(false) }
+ var subject by remember { mutableStateOf("") }
+ var note by remember { mutableStateOf("") }
+ var branches by remember { mutableStateOf("1") }
+ var devices by remember { mutableStateOf("1") }
+ var activations by remember { mutableStateOf("1") }
+ var paid by remember { mutableStateOf(false) }
+ val selectedProfile=profileOptions.firstOrNull{it.optString("id")==profileId}
  AlertDialog(onDismissRequest=close,title={Text("Emitir licencia")},text={
-  Column(Modifier.heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-   OutlinedTextField(product,{product=it},label={Text("Código de producto")},singleLine=true)
-   OutlinedTextField(subject,{subject=it},label={Text("Cliente / empresa")},singleLine=true)
-   OutlinedTextField(note,{note=it},label={Text("Nota de venta")},singleLine=true)
-   OutlinedTextField(branches,{branches=it.filter(Char::isDigit)},label={Text("Límite de sucursales")},singleLine=true)
-   OutlinedTextField(devices,{devices=it.filter(Char::isDigit)},label={Text("Dispositivos por sucursal")},singleLine=true)
-   OutlinedTextField(activations,{activations=it.filter(Char::isDigit)},label={Text("Activaciones de producto genérico")},singleLine=true)
-   Row(verticalAlignment=Alignment.CenterVertically){Checkbox(paid,{paid=it});Text("Confirmo que recibí el pago",fontSize=12.sp)}
+  Column(Modifier.heightIn(max=500.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   var productExpanded by remember { mutableStateOf(false) }
+   Box(Modifier.fillMaxWidth()) {
+    OutlinedButton(
+     onClick={productExpanded=true},
+     modifier=Modifier.fillMaxWidth()
+    ) {
+     Text(productOptions.firstOrNull{it.optString("code")==product}
+      ?.optString("name") ?: product)
+     Spacer(Modifier.weight(1f))
+     Icon(Icons.Default.ExpandMore,null)
+    }
+    DropdownMenu(expanded=productExpanded,onDismissRequest={productExpanded=false}) {
+     productOptions.forEach { item ->
+      DropdownMenuItem(
+       text={Text(item.optString("name",item.optString("code")))},
+       onClick={
+        product=item.optString("code")
+        if(!product.equals("eshokfix",true)) profileId=""
+        productExpanded=false
+       }
+      )
+     }
+    }
+   }
+   if(product.equals("eshokfix",true) && profileOptions.isNotEmpty()) {
+    Box(Modifier.fillMaxWidth()) {
+     OutlinedButton(onClick={profileExpanded=true},modifier=Modifier.fillMaxWidth()) {
+      Icon(Icons.Default.Layers,null)
+      Spacer(Modifier.width(8.dp))
+      Text(selectedProfile?.optString("name") ?: "Configuración manual")
+      Spacer(Modifier.weight(1f))
+      Icon(Icons.Default.ExpandMore,null)
+     }
+     DropdownMenu(expanded=profileExpanded,onDismissRequest={profileExpanded=false}) {
+      DropdownMenuItem(
+       text={Text("Configuración manual")},
+       onClick={profileId="";profileExpanded=false}
+      )
+      profileOptions.forEach { p ->
+       DropdownMenuItem(
+        text={Column {
+         Text(p.optString("name"),fontWeight=FontWeight.SemiBold)
+         Text(
+          p.optString("license_mode") + " · " +
+           p.optString("max_devices_total") + " dispositivos",
+          fontSize=10.sp,color=Muted
+         )
+        }},
+        onClick={profileId=p.optString("id");profileExpanded=false}
+       )
+      }
+     }
+    }
+    if(selectedProfile!=null) {
+     Text(
+      selectedProfile.optString("description","Perfil administrado desde App Manager PC."),
+      fontSize=11.sp,color=Muted
+     )
+     Text(
+      selectedProfile.optString("max_branches","1") + " sucursal(es) · " +
+       selectedProfile.optString("max_devices_total","1") + " dispositivos · " +
+       selectedProfile.optString("max_devices_per_branch","1") + " por sucursal",
+      fontSize=11.sp,color=Purple,fontWeight=FontWeight.Medium
+     )
+    }
+   }
+   OutlinedTextField(subject,{subject=it},label={Text("Cliente / empresa")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   OutlinedTextField(note,{note=it},label={Text("Nota (opcional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   if(selectedProfile==null) {
+    OutlinedTextField(branches,{branches=it.filter(Char::isDigit)},label={Text("Sucursales permitidas")},singleLine=true)
+    OutlinedTextField(devices,{devices=it.filter(Char::isDigit)},label={Text("Dispositivos por sucursal")},singleLine=true)
+    if(!product.equals("eshokfix",true)) {
+     OutlinedTextField(activations,{activations=it.filter(Char::isDigit)},label={Text("Activaciones")},singleLine=true)
+    }
+   }
+   Row(verticalAlignment=Alignment.CenterVertically){
+    Checkbox(paid,{paid=it})
+    Text("Confirmo que recibí el pago",fontSize=12.sp)
+   }
   }
  },confirmButton={TextButton(enabled=subject.isNotBlank()&&paid,onClick={
-  submit(JSONObject().put("product_code",product.trim()).put("subject",subject.trim()).put("sale_note",note.trim())
-   .put("payment_confirmed",true).put("branch_limit",branches.toIntOrNull()?:1)
-   .put("devices_per_branch",devices.toIntOrNull()?:1).put("max_activations",activations.toIntOrNull()?:1)
-   .put("permissions",JSONArray().put("use").put("updates")))
+  val payload=JSONObject()
+   .put("product_code",selectedProfile?.optString("product_code") ?: product.trim())
+   .put("subject",subject.trim()).put("sale_note",note.trim())
+   .put("payment_confirmed",true)
+   .put("permissions",JSONArray().put("use").put("updates"))
+  if(selectedProfile!=null) payload.put("license_profile_id",selectedProfile.optString("id"))
+  else payload.put("branch_limit",branches.toIntOrNull()?:1)
+   .put("devices_per_branch",devices.toIntOrNull()?:1)
+   .put("max_activations",activations.toIntOrNull()?:1)
+  submit(payload)
  }){Text("Emitir")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 
