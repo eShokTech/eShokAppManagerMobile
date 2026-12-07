@@ -246,7 +246,7 @@ private fun LicensesView(rows:JSONArray, products:JSONArray, profiles:JSONArray,
    items(filtered){LicenseRow(it){onSelect(it)}}
    if(filtered.isEmpty())item{Empty("No hay licencias coincidentes.")}
   }
-
+ }
  if(create) IssueDialog(products,profiles,{create=false},onCreate)
 }
 
