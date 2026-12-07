@@ -481,8 +481,6 @@ private fun IssueDialog(products:JSONArray, profiles:JSONArray, close:()->Unit, 
  var profileExpanded by remember { mutableStateOf(false) }
  var subject by remember { mutableStateOf("") }
  var note by remember { mutableStateOf("") }
- var branches by remember { mutableStateOf("1") }
- var devices by remember { mutableStateOf("1") }
  var activations by remember { mutableStateOf("1") }
  var paid by remember { mutableStateOf(false) }
  val selectedProfile=profileOptions.firstOrNull{it.optString("id")==profileId}
@@ -517,15 +515,11 @@ private fun IssueDialog(products:JSONArray, profiles:JSONArray, close:()->Unit, 
      OutlinedButton(onClick={profileExpanded=true},modifier=Modifier.fillMaxWidth()) {
       Icon(Icons.Default.Layers,null)
       Spacer(Modifier.width(8.dp))
-      Text(selectedProfile?.optString("name") ?: "Configuración manual")
+      Text(selectedProfile?.optString("name") ?: "Selecciona un perfil")
       Spacer(Modifier.weight(1f))
       Icon(Icons.Default.ExpandMore,null)
      }
      DropdownMenu(expanded=profileExpanded,onDismissRequest={profileExpanded=false}) {
-      DropdownMenuItem(
-       text={Text("Configuración manual")},
-       onClick={profileId="";profileExpanded=false}
-      )
       profileOptions.forEach { p ->
        DropdownMenuItem(
         text={Column {
@@ -554,31 +548,45 @@ private fun IssueDialog(products:JSONArray, profiles:JSONArray, close:()->Unit, 
      )
     }
    }
+   if(product.equals("eshokfix",true) && profileOptions.isEmpty()) {
+    Text(
+     "No hay perfiles activos para eShokFix. Configúralos desde App Manager en la PC.",
+     fontSize=11.sp,
+     color=Color(0xFF9A5A12)
+    )
+   }
    OutlinedTextField(subject,{subject=it},label={Text("Cliente / empresa")},singleLine=true,modifier=Modifier.fillMaxWidth())
    OutlinedTextField(note,{note=it},label={Text("Nota (opcional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
-   if(selectedProfile==null) {
-    OutlinedTextField(branches,{branches=it.filter(Char::isDigit)},label={Text("Sucursales permitidas")},singleLine=true)
-    OutlinedTextField(devices,{devices=it.filter(Char::isDigit)},label={Text("Dispositivos por sucursal")},singleLine=true)
-    if(!product.equals("eshokfix",true)) {
-     OutlinedTextField(activations,{activations=it.filter(Char::isDigit)},label={Text("Activaciones")},singleLine=true)
-    }
+   if(!product.equals("eshokfix",true)) {
+    OutlinedTextField(
+     activations,
+     {activations=it.filter(Char::isDigit)},
+     label={Text("Activaciones")},
+     singleLine=true
+    )
    }
    Row(verticalAlignment=Alignment.CenterVertically){
     Checkbox(paid,{paid=it})
     Text("Confirmo que recibí el pago",fontSize=12.sp)
    }
   }
- },confirmButton={TextButton(enabled=subject.isNotBlank()&&paid,onClick={
-  val payload=JSONObject()
-   .put("product_code",selectedProfile?.optString("product_code") ?: product.trim())
-   .put("subject",subject.trim()).put("sale_note",note.trim())
-   .put("payment_confirmed",true)
-   .put("permissions",JSONArray().put("use").put("updates"))
-  if(selectedProfile!=null) payload.put("license_profile_id",selectedProfile.optString("id"))
-  else payload.put("branch_limit",branches.toIntOrNull()?:1)
-   .put("devices_per_branch",devices.toIntOrNull()?:1)
-   .put("max_activations",activations.toIntOrNull()?:1)
-  submit(payload)
+ },confirmButton={TextButton(
+  enabled=subject.isNotBlank()&&paid&&(
+   !product.equals("eshokfix",true) || selectedProfile!=null
+  ),
+  onClick={
+   val payload=JSONObject()
+    .put("product_code",selectedProfile?.optString("product_code") ?: product.trim())
+    .put("subject",subject.trim()).put("sale_note",note.trim())
+    .put("payment_confirmed",true)
+    .put("permissions",JSONArray().put("use").put("updates"))
+   if(selectedProfile!=null) {
+    payload.put("license_profile_id",selectedProfile.optString("id"))
+   } else if(!product.equals("eshokfix",true)) {
+    payload.put("max_activations",activations.toIntOrNull()?:1)
+   }
+   submit(payload)
+  }
  }){Text("Emitir")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 
