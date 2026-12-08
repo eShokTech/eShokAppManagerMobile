@@ -2,6 +2,10 @@ package com.eshok.appmanager.mobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,10 +34,10 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Purple = Color(0xFF6C4AB6)
-private val Lilac = Color(0xFFCBB9E8)
-private val Muted = Color(0xFF77717F)
-private val Soft = Color(0xFFFBFAFC)
+internal val Purple = Color(0xFF6C4AB6)
+internal val Lilac = Color(0xFFCBB9E8)
+internal val Muted = Color(0xFF77717F)
+internal val Soft = Color(0xFFFBFAFC)
 
 class MainActivity: ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,12 +60,16 @@ private fun AppRoot(store: SecureStore) {
  var events by remember { mutableStateOf(JSONArray()) }
  var registrations by remember { mutableStateOf(JSONArray()) }
  var selected by remember { mutableStateOf<JSONObject?>(null) }
+ var showIssueForm by remember { mutableStateOf(false) }
+ var issuedLicenseKey by remember { mutableStateOf("") }
+ var issueError by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  var connected by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf("") }
  var notice by remember { mutableStateOf("") }
  var reload by remember { mutableIntStateOf(0) }
  val scope = rememberCoroutineScope()
+ val clipboard = LocalClipboardManager.current
 
  suspend fun refreshData() {
   val t=token ?: return
@@ -83,6 +91,28 @@ private fun AppRoot(store: SecureStore) {
    else error=e.message ?: "No se pudo conectar con App Manager."
   }
   finally { busy=false }
+ }
+ fun createLicense(payload: JSONObject) {
+  scope.launch {
+   busy=true; issueError=""; error=""; notice=""
+   try {
+    val created=RemoteApi.call(url,"licenses","POST",token,payload) as? JSONObject
+     ?: throw IllegalStateException("App Manager devolvió una respuesta de emisión no válida.")
+    val key=created.optString("license_key",created.optString("license_serial")).trim()
+    licenses=RemoteApi.call(url,"licenses?limit=500",token=token) as JSONArray
+    if(key.isNotBlank()) {
+     issuedLicenseKey=key
+     notice="Licencia emitida correctamente."
+    } else {
+     issueError="La licencia se emitió, pero el servidor no devolvió la clave comercial. Consulta la licencia en el listado y usa Consultar número de serie."
+    }
+   } catch(e:Exception) {
+    if(e is RemoteApiException && e.status==401) {
+     store.clearSession(); token=null; selected=null
+     issueError="La sesión expiró. Inicia sesión nuevamente."
+    } else issueError=e.message ?: "No se pudo emitir la licencia."
+   } finally { busy=false }
+  }
  }
  fun act(message:String, operation:suspend ()->Any?) {
   scope.launch {
@@ -133,10 +163,10 @@ private fun AppRoot(store: SecureStore) {
    }
    HorizontalDivider(color=Color(0xFFEFEAF4))
   } },
-  bottomBar={ NavigationBar(containerColor=Color.White) {
+  bottomBar={ if(!(tab=="Licencias" && showIssueForm)) NavigationBar(containerColor=Color.White) {
    listOf("Resumen","Licencias","Ajustes").forEach { name ->
     val icon=when(name) { "Resumen"->Icons.Default.Dashboard;"Licencias"->Icons.Default.Key;else->Icons.Default.Settings }
-    NavigationBarItem(selected=tab==name,onClick={tab=name;selected=null;error="";notice=""},icon={Icon(icon,null)},label={Text(name,fontSize=9.sp)})
+    NavigationBarItem(selected=tab==name,onClick={tab=name;selected=null;showIssueForm=false;issuedLicenseKey="";issueError="";error="";notice=""},icon={Icon(icon,null)},label={Text(name,fontSize=9.sp)})
    }
   } },containerColor=Soft
  ) { pad ->
@@ -149,10 +179,20 @@ private fun AppRoot(store: SecureStore) {
      act("Detalle actualizado.") { RemoteApi.call(url,"licenses/$id",token=token) }
     },{msg,path,method,body->act(msg){RemoteApi.call(url,path,method,token,body)}})
     tab=="Resumen" -> DashboardView(dashboard){tab="Licencias"}
+    tab=="Licencias" && showIssueForm -> LicenseIssuanceScreen(
+     products=products,
+     profiles=profiles,
+     submitting=busy,
+     externalError=issueError,
+     issuedKey=issuedLicenseKey,
+     onBack={showIssueForm=false;issuedLicenseKey="";issueError=""},
+     onCopy={clipboard.setText(AnnotatedString(it));notice="Clave copiada al portapapeles."},
+     onSubmit={payload->issueError="";createLicense(payload)}
+    )
     tab=="Licencias" -> LicensesView(licenses,products,profiles,{item->
      scope.launch { try {busy=true;selected=RemoteApi.call(url,"licenses/${item.optString("license_id",item.optString("id"))}",token=token) as JSONObject}
       catch(e:Exception){error=e.message ?: "No se pudo abrir la licencia."} finally{busy=false} }
-    },{payload->act("Licencia emitida."){RemoteApi.call(url,"licenses","POST",token,payload)}})
+    },{showIssueForm=true;issuedLicenseKey="";issueError="";notice=""})
     else -> SettingsView(url,dashboard,{scope.launch {
      runCatching {RemoteApi.call(url,"auth/session","DELETE",token)}
      store.clearSession();token=null;selected=null
@@ -228,26 +268,30 @@ private fun Metric(label:String,value:Int,icon:androidx.compose.ui.graphics.vect
 
 @Composable
 private fun LicensesView(rows:JSONArray, products:JSONArray, profiles:JSONArray,
- onSelect:(JSONObject)->Unit, onCreate:(JSONObject)->Unit) {
- var search by remember { mutableStateOf("") };var create by remember { mutableStateOf(false) }
+ onSelect:(JSONObject)->Unit, onCreate:()->Unit) {
+ var search by remember { mutableStateOf("") }
  val all=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
- val filtered=all.filter{it.optString("subject").contains(search,true)||it.optString("product_code").contains(search,true)||it.optString("license_id",it.optString("id")).contains(search,true)}
+ val filtered=all.filter{
+  it.optString("subject").contains(search,true)||
+   it.optString("product_code").contains(search,true)||
+   it.optString("license_id",it.optString("id")).contains(search,true)
+ }
  Column(Modifier.fillMaxSize()) {
   Column(Modifier.padding(horizontal=17.dp,vertical=12.dp)) {
-   Text("Administración",fontSize=23.sp,fontWeight=FontWeight.Bold)
+   Text("Licencias",fontSize=23.sp,fontWeight=FontWeight.Bold)
    Text("Emite y administra licencias del servidor",color=Muted,fontSize=11.sp)
    Spacer(Modifier.height(10.dp))
   }
   Row(Modifier.fillMaxWidth().padding(horizontal=17.dp),verticalAlignment=Alignment.CenterVertically) {
    OutlinedTextField(search,{search=it},Modifier.weight(1f),placeholder={Text("Buscar cliente, producto o ID")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true)
-   Spacer(Modifier.width(8.dp));Button(onClick={create=true}){Icon(Icons.Default.Add,null);Text("Emitir")}
+   Spacer(Modifier.width(8.dp))
+   Button(onClick=onCreate){Icon(Icons.Default.Add,null);Text("Nueva licencia")}
   }
   LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
    items(filtered){LicenseRow(it){onSelect(it)}}
    if(filtered.isEmpty())item{Empty("No hay licencias coincidentes.")}
   }
  }
- if(create) IssueDialog(products,profiles,{create=false},onCreate)
 }
 
 @Composable
