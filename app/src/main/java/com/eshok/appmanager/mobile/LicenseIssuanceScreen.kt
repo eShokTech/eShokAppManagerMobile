@@ -57,8 +57,6 @@ internal fun LicenseIssuanceScreen(
     onCopy: (String) -> Unit,
     onSubmit: (JSONObject) -> Unit,
 ) {
-    BackHandler(enabled = true, onBack = onBack)
-
     val productOptions = (0 until products.length())
         .mapNotNull { products.optJSONObject(it) }
         .filter { it.optString("status") == "active" }
@@ -130,6 +128,7 @@ internal fun LicenseIssuanceScreen(
     var paymentConfirmed by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf("") }
     var pendingPayload by remember { mutableStateOf<JSONObject?>(null) }
+    BackHandler(enabled = pendingPayload == null, onBack = onBack)
 
     val isEnterprise = product.equals("eshokfix", true)
     val selectedProfile = profileOptions.firstOrNull { it.optString("id") == profileId }
