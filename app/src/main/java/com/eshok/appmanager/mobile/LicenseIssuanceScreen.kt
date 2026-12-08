@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -138,6 +139,7 @@ internal fun LicenseIssuanceScreen(
     }
     var paymentConfirmed by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf("") }
+    var pendingPayload by remember { mutableStateOf<JSONObject?>(null) }
 
     val isEnterprise = product.equals("eshokfix", true)
     val selectedProfile = profileOptions.firstOrNull { it.optString("id") == profileId }
@@ -685,7 +687,7 @@ internal fun LicenseIssuanceScreen(
                             paymentConfirmed = paymentConfirmed,
                             expiresAt = buildExpiry(),
                         )
-                        onSubmit(JSONObject(LicenseIssuePayloadBuilder.build(draft)))
+                        pendingPayload = JSONObject(LicenseIssuePayloadBuilder.build(draft))
                     } catch (error: Exception) {
                         localError = error.message ?: "Revisa los datos de la licencia."
                     }
@@ -702,5 +704,36 @@ internal fun LicenseIssuanceScreen(
                 }
             }
         }
+    }
+
+    val confirmationPayload = pendingPayload
+    if (confirmationPayload != null) {
+        AlertDialog(
+            onDismissRequest = { pendingPayload = null },
+            title = { Text("Confirmar emisión") },
+            text = {
+                Text(
+                    "¿Confirmas que recibiste el pago y autorizas emitir la licencia para " +
+                        subject.trim() + "?",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !submitting,
+                    onClick = {
+                        val payload = pendingPayload
+                        pendingPayload = null
+                        if (payload != null) onSubmit(payload)
+                    },
+                ) {
+                    Text("Sí, generar licencia")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPayload = null }) {
+                    Text("Revisar datos")
+                }
+            },
+        )
     }
 }
